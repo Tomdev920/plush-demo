@@ -95,6 +95,7 @@
     <video class="character" id="plush" autoplay muted loop playsinline preload="auto"
            poster="plush_poster.png" aria-label="الشخصية الكرتونية">
       <source src="plush_alpha.webm" type="video/webm">
+      <source src="plush-light-demo.mp4" type="video/mp4">
     </video>
     <img class="character fallback" id="still" src="plush_poster.png" alt="الشخصية الكرتونية">
   </div>
@@ -111,21 +112,31 @@
       still.classList.add('fallback');
       still.style.display = 'block';
     }
-    // If the alpha video cannot play (unsupported codec / autoplay blocked), keep the still.
-    v.addEventListener('error', showStill, true);
+    // Alpha WebM first. If the browser cannot decode VP9 alpha (in-app webviews,
+    // some Android WebViews), drop to the H.264 MP4 with the page background baked in.
+    var useMp4 = false;
+    function toMp4() {
+      if (useMp4) { showStill(); return; }
+      useMp4 = true;
+      var wm = v.querySelector('source[type="video/webm"]');
+      if (wm && wm.parentNode) { wm.parentNode.removeChild(wm); }
+      v.load();
+      var pr = v.play();
+      if (pr && typeof pr.catch === 'function') { pr.catch(function(){}); }
+    }
+    v.addEventListener('error', toMp4, true);
+    // webm alpha support check
+    var probe = document.createElement('video');
+    if (!probe.canPlayType || probe.canPlayType('video/webm; codecs="vp9"') === '') {
+      toMp4();
+    }
     var p = v.play();
     if (p && typeof p.catch === 'function') {
       p.catch(function () {
-        // autoplay blocked: try muted again, otherwise leave the poster frame
         v.muted = true;
         var again = v.play();
         if (again && typeof again.catch === 'function') { again.catch(function(){}); }
       });
-    }
-    // webm alpha support check
-    var probe = document.createElement('video');
-    if (!probe.canPlayType || probe.canPlayType('video/webm; codecs="vp9"') === '') {
-      showStill();
     }
   })();
 </script>
